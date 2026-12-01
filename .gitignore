@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.local
+.deepeval/
+last-response.json
+reports/
+.sessions.json
+.claude/settings.local.json
+.vscode/
+scratch-*

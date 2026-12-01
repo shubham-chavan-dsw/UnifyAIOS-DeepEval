@@ -1,0 +1,32 @@
+{
+  "name": "deepeval",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "agent:manual": "tsx src/check.ts agent",
+    "agent:manual:new-session": "tsx src/check.ts agent --new-session",
+    "team:manual": "tsx src/check.ts team",
+    "team:manual:new-session": "tsx src/check.ts team --new-session",
+    "agent:data": "tsx src/check.ts agent --data",
+    "team:data": "tsx src/check.ts team --data",
+    "test": "vitest run",
+    "agent:test": "vitest run tests/AgentInference.test.ts",
+    "team:test": "vitest run tests/TeamInference.test.ts",
+    "typecheck": "tsc"
+  },
+  "keywords": [],
+  "type": "module",
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "deepeval": "^0.9.26",
+    "dotenv": "^18.0.10",
+    "exceljs": "^4.4.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "confident-trace": "^0.1.2"
+  }
+}
