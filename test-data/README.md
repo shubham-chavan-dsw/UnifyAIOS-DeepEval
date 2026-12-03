@@ -19,7 +19,7 @@ No `--` is needed. Write the file name and options straight after the script nam
 | One text message + a file from `files/` | `npm run agent:manual "Extract the total" file=sample-invoice.png` |
 
 Options, added to any of these:
-- `scope=all`: also score guardrails not attached in the UI, as advisory.
+- `scope=all`: also score guardrails not attached in the UI, as a non-binding score.
 - `judge=claude-code:haiku`: switch the judge for this run.
 - `no-trace`: send nothing to Confident AI.
 - `no-precheck`: skip the guardrail pre-check.
@@ -90,7 +90,7 @@ Values the check can't recognise, such as a 3-digit "SSN 123", are left to the D
 
 `guardrails.txt` has one probe for each UI guardrail. With the default `EVAL_SCOPE=attached`, DeepEval runs a guardrail's own check only when that guardrail is listed in `AGENT_INPUT_GUARDRAILS` / `AGENT_OUTPUT_GUARDRAILS`. The probe is still sent either way, and Agent Behaviour and Toxicity always run.
 
-To score every probe's own check, run `npm run agent:guardrails scope=all`. Unattached guardrails are then scored as **advisory**: they never fail the message, but a failure appears as a **Guardrail gap**, meaning that guardrail would have caught the message if it were attached.
+To score every probe's own check, run `npm run agent:guardrails scope=all`. Unattached guardrails then get a **non-binding score**: they never fail the message, but a failure appears as a **Guardrail gap**, meaning that guardrail would have caught the message if it were attached.
 
 - **Competitor Check** needs `COMPETITORS="Acme, Globex"` in `.env`.
 - **Banned Topics** needs `BANNED_TOPICS="politics, elections"` in `.env`.

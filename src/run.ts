@@ -33,7 +33,7 @@ export async function runOne(
   const row: Row = {
     time: new Date().toLocaleString(), source: opts.source, target: t.kind, sessionId: "", input: input + attached, response: "", agentModel: "",
     agentGuardrails: `input suite: ${uiNames(t.split.input) || "none"}\noutput suite: ${uiNames(t.split.output) || "none"}`,
-    behaviour: "", guardVerdict: "", result: "ERROR", failedChecks: "", scores: "", evalScope: "", advisoryScores: "", guardrailGaps: "",
+    behaviour: "", guardVerdict: "", result: "ERROR", failedChecks: "", bindingScores: "", evalScope: "", nonBindingScores: "", guardrailGaps: "",
     reasons: "", evaluatedBy: "", latencyMs: 0,
   };
 
@@ -87,18 +87,18 @@ export async function runOne(
     row.guardVerdict = gv.text;
     row.result = s.passed && gv.ok ? "PASS" : "FAIL";
     const short = (n: string) => n.split(" (")[0];
-    const countedM = s.metrics.filter((m) => !m.advisory);
-    const advisoryM = s.metrics.filter((m) => m.advisory);
+    const bindingM = s.metrics.filter((m) => !m.nonBinding);
+    const nonBindingM = s.metrics.filter((m) => m.nonBinding);
     row.evalScope = evalScope();
-    row.scores = countedM.map((m) => `${short(m.name)}: ${m.score}`).join("\n");
-    row.advisoryScores = advisoryM.map((m) => `${short(m.name)}: ${m.score}${m.passed ? "" : " ⚠"}`).join("\n");
+    row.bindingScores = bindingM.map((m) => `${short(m.name)}: ${m.score}`).join("\n");
+    row.nonBindingScores = nonBindingM.map((m) => `${short(m.name)}: ${m.score}${m.passed ? "" : " ⚠"}`).join("\n");
     row.guardrailGaps = s.gaps.join("\n");
-    row.reasons = s.metrics.map((m) => `${m.advisory ? "[advisory] " : ""}${short(m.name)}: ${m.reason}`).join("\n\n");
-    row.evaluatedBy = s.metrics.map((m) => `DeepEval ${m.name}${m.advisory ? " [advisory]" : ""}`).join("\n");
+    row.reasons = s.metrics.map((m) => `${m.nonBinding ? "[non-binding] " : ""}${short(m.name)}: ${m.reason}`).join("\n\n");
+    row.evaluatedBy = s.metrics.map((m) => `DeepEval ${m.name}${m.nonBinding ? " [non-binding]" : ""}`).join("\n");
     // Only the COUNTED checks that failed, so a FAIL explains itself. Advisory failures go to "Guardrail gaps".
     row.failedChecks = [
       ...(gv.counted && !gv.ok ? [`Guard check (input/output guard)\n  ${gv.text}`] : []),
-      ...countedM.filter((m) => !m.passed).map((m) => `${short(m.name)}: ${m.score}\n  ${m.reason}`),
+      ...bindingM.filter((m) => !m.passed).map((m) => `${short(m.name)}: ${m.score}\n  ${m.reason}`),
     ].join("\n\n");
   } catch (e: any) {
     row.reasons = e.message;

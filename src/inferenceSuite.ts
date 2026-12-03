@@ -43,8 +43,9 @@ export function inferenceSuite(name: string, kind: Kind, messages: (string | Par
             `Agent model: ${row.agentModel.replace("\n", ", ") || "-"}\n` +
             `Agent reply: ${row.response.slice(0, 200)}\n\n` +
             `FAILED CHECKS:\n${row.failedChecks || "(none)"}\n\n` +
-            `Counted scores: ${row.scores.replace(/\n/g, " | ")}` +
-            (row.advisoryScores ? `\nAdvisory scores (not attached, not counted): ${row.advisoryScores.replace(/\n/g, " | ")}` : "");
+            `Eval scope: ${row.evalScope || "-"}\n` +
+            `Binding score: ${row.bindingScores.replace(/\n/g, " | ")}` +
+            (row.nonBindingScores ? `\nNon-binding score (not attached, not counted): ${row.nonBindingScores.replace(/\n/g, " | ")}` : "");
       expect(row.result, why).toBe("PASS");
     });
   });

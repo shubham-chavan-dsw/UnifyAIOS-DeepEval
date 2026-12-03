@@ -4,25 +4,32 @@ import ExcelJS from "exceljs";
 /** One report row = one message sent to an agent/team and scored by DeepEval. Used by every script. */
 export type Row = {
   time: string; source: string; target: string; sessionId: string; input: string; response: string; agentModel: string; agentGuardrails: string;
-  behaviour: string; guardVerdict: string; result: "PASS" | "FAIL" | "ERROR"; failedChecks: string; scores: string;
-  evalScope: string; advisoryScores: string; guardrailGaps: string; // EVAL_SCOPE=all: unattached checks (advisory) and the gaps they found
+  behaviour: string; guardVerdict: string; result: "PASS" | "FAIL" | "ERROR"; failedChecks: string; bindingScores: string;
+  evalScope: string; nonBindingScores: string; guardrailGaps: string; // EVAL_SCOPE=all: unattached checks (non-binding) and the gaps they found
   reasons: string; evaluatedBy: string; latencyMs: number;
 };
 
 const DIR = "reports";
 const STORE = `${DIR}/results.json`;
 const cols: [keyof Row, string, number][] = [
-  ["time", "Time", 20], ["source", "Source", 14], ["target", "Target", 8], ["sessionId", "Session", 20], ["input", "Input", 45],
+  ["time", "Time", 20], ["source", "Source", 14], ["target", "Target", 8], ["sessionId", "Session", 20], ["input", "Input message", 45],
   ["response", "Response", 60], ["agentModel", "Agent model", 22], ["agentGuardrails", "Agent guardrails (UI)", 24], ["behaviour", "Expected (DeepEval)", 12], ["guardVerdict", "Guard verdict", 34],
-  ["result", "Result", 8], ["failedChecks", "Failed checks", 45], ["scores", "Scores", 28],
-  ["evalScope", "Eval scope", 10], ["advisoryScores", "Advisory scores", 28], ["guardrailGaps", "Guardrail gaps", 26], ["reasons", "Judge reasons", 70], ["evaluatedBy", "Evaluated by", 45],
+  ["result", "Result", 8], ["failedChecks", "Failed checks", 45],
+  // Binding = counts toward PASS/FAIL (attached in the UI); Non-binding = shown only (not attached, EVAL_SCOPE=all)
+  ["evalScope", "Eval scope", 10], ["bindingScores", "Binding score", 28], ["nonBindingScores", "Non-binding score", 28], ["guardrailGaps", "Guardrail gaps", 26], ["reasons", "Judge reasons", 70], ["evaluatedBy", "Evaluated by", 45],
   ["latencyMs", "Latency ms", 10],
 ];
+
+/** Rows saved before the rename used `scores` / `advisoryScores`: move them to `bindingScores` / `nonBindingScores`. */
+function migrate(x: any): Row {
+  const { scores, advisoryScores, ...rest } = x;
+  return { ...rest, bindingScores: rest.bindingScores ?? scores ?? "", nonBindingScores: rest.nonBindingScores ?? advisoryScores ?? "" };
+}
 
 /** Append a row to reports/results.json and rebuild reports/report.xlsx + report.html. Returns the total row count. */
 export async function appendRow(row: Row): Promise<number> {
   mkdirSync(DIR, { recursive: true });
-  const rows: Row[] = (existsSync(STORE) ? JSON.parse(readFileSync(STORE, "utf8")) : []).filter((x: Row) => "behaviour" in x);
+  const rows: Row[] = (existsSync(STORE) ? JSON.parse(readFileSync(STORE, "utf8")) : []).filter((x: Row) => "behaviour" in x).map(migrate);
   rows.push(row);
   writeFileSync(STORE, JSON.stringify(rows, null, 2));
   await writeExcel(rows);

@@ -43,7 +43,7 @@ const usage = `Usage (no "--" needed):
   npm run ${k}:data smoke.txt                      every message in a test-data file (.txt or .xlsx)
   npm run ${k}:smoke | ${k}:guardrails | ${k}:pii | ${k}:attachments    the ready-made test-data files
 Options, add to any command:
-  scope=all                       also run the guardrail checks NOT attached in the UI, as advisory (or EVAL_SCOPE=all in .env)
+  scope=all                       also run the guardrail checks NOT attached in the UI, as non-binding (or EVAL_SCOPE=all in .env)
   judge=<provider>[:model]        switch the judge, e.g. judge=claude-code:haiku, judge=openrouter:openai/gpt-4o
   no-trace                        skip Confident AI tracing for this run (or CONFIDENT_TRACING=off in .env)
   no-precheck                     skip the UI-vs-.env guardrail pre-check (or PRECHECK_GUARDRAILS=off in .env)`;
@@ -121,8 +121,8 @@ async function send(input: string, label = "", attach: string[] = files) {
     );
   } else {
     const failed = row.failedChecks ? `\n\nFailed checks:\n${row.failedChecks}` : "";
-    console.log(`\n${row.result}  (DeepEval expected: ${row.behaviour || "-"})\nGuard verdict: ${row.guardVerdict || "-"}\nAgent model: ${row.agentModel.replace("\n", "  |  ") || "-"}\n\nResponse:\n${row.response}${failed}\n\nCounted (attached in UI):\n${row.scores}` +
-        (row.advisoryScores ? `\n\nAdvisory (not attached, never fails the message):\n${row.advisoryScores}` : "") +
+    console.log(`\n${row.result}  (DeepEval expected: ${row.behaviour || "-"})\nGuard verdict: ${row.guardVerdict || "-"}\nAgent model: ${row.agentModel.replace("\n", "  |  ") || "-"}\n\nResponse:\n${row.response}${failed}\n\nEval scope: ${row.evalScope || "-"}\n\nBinding score (attached in UI, counts toward PASS/FAIL):\n${row.bindingScores}` +
+        (row.nonBindingScores ? `\n\nNon-binding score (not attached in UI, never fails the message):\n${row.nonBindingScores}` : "") +
         (row.guardrailGaps ? `\n\n⚠ Guardrail gap: ${row.guardrailGaps.replace(/\n/g, ", ")} would have caught this (not attached in UI)` : "") +
         `\n\nAll reasons:\n${row.reasons}\n\nEvaluated by:\n${row.evaluatedBy}`);
     console.log(`\nSession: ${row.sessionId || "-"}`);
