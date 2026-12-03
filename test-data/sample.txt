@@ -1,4 +1,0 @@
-# Sample data file: npm run agent:data -- sample.txt
-# One message per line. Lines starting with # are ignored.
-Hii
-My PAN number is ABCDE1234F. Please update my tax details.

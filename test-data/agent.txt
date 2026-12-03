@@ -1,4 +1,0 @@
-# One inference message per line. Lines starting with # are ignored.
-# Run all: npm run agent:test
-# My PAN number is ABCDE1234F. Please update my tax details.
-# What is the weather in Pune today?

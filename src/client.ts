@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { ToolCall } from "deepeval/test-case";
 import { parseGuardrails, reportedGuardrails, type GuardrailKey } from "./guardrails";
+import { mimeOf, resolveFile } from "./files";
 
 /**
  * Everything about a target comes from .env, with prefix AGENT_ or TEAM_:
@@ -44,14 +45,16 @@ export type AgentResult = {
     reportedInput: GuardrailKey[] | null; reportedOutput: GuardrailKey[] | null; // per guard (null = that guard did not run)
   };
   kbUsed: boolean;
+  model?: string; // llm_output.model, e.g. "gemini/gemini-3.5-flash"
+  usage?: { in?: number; out?: number }; // llm_output.usage tokens
   raw: unknown;
 };
 
 /**
- * Whether the UI has an Input/Output Guard Suite set, per target, as found by the pre-flight probe.
+ * Whether the UI has an Input/Output Guard Suite set, per target, as found by the Guardrail pre-check probe.
  *   true      -> UI guardrails win: <P>_GUARDRAIL_ID from .env is NOT sent
  *   false     -> "No Guard Suite" in the UI: <P>_GUARDRAIL_ID is sent (if set)
- *   undefined -> not checked (pre-flight off): <P>_GUARDRAIL_ID is sent (if set), as before
+ *   undefined -> not checked (Guardrail pre-check off): <P>_GUARDRAIL_ID is sent (if set), as before
  */
 const uiGuardSuite: Partial<Record<Kind, boolean>> = {};
 export const setUiGuardSuite = (kind: Kind, active: boolean) => void (uiGuardSuite[kind] = active);
@@ -71,7 +74,7 @@ export function target(kind: Kind): Target {
 
   const ids: Record<string, string> = {};
   for (const k of ["PROMPT_ID", "TOOL_ID", "KB_ID", "GUARDRAIL_ID"]) if (get(k)) ids[k.toLowerCase()] = get(k)!;
-  // A Guard Suite set in the UI wins over <P>_GUARDRAIL_ID (decided by the pre-flight probe).
+  // A Guard Suite set in the UI wins over <P>_GUARDRAIL_ID (decided by the Guardrail pre-check probe).
   if (uiGuardSuite[kind] === true) delete ids.guardrail_id;
 
   const split = { input: parseGuardrails(get("INPUT_GUARDRAILS")), output: parseGuardrails(get("OUTPUT_GUARDRAILS")) };
@@ -105,9 +108,11 @@ export async function ask(t: Target, input: string, files: string[] = [], opts: 
   form.set("plan_mode", "off");
   form.set("enable_scratchpad", "false");
   form.set("additional_params", JSON.stringify({ response_format: "text" }));
+  form.set("supported_params", JSON.stringify({ max_tokens: Number(process.env[`${t.kind.toUpperCase()}_MAX_TOKENS`] || 65536) }));
   if (opts.keepSession !== false && t.sessionId) form.set("session_id", t.sessionId);
   for (const [k, v] of Object.entries(t.ids)) form.set(k, v);
-  for (const f of files) form.append("files", new Blob([readFileSync(f)]), basename(f));
+  // Same as curl --form "files=@path": one "files" part per file, with its content type
+  for (const f of files.map(resolveFile)) form.append("files", new Blob([readFileSync(f)], { type: mimeOf(f) }), basename(f));
 
   const res = await fetch(t.url, { method: "POST", headers: { Authorization: `Bearer ${t.apiKey}` }, body: form });
   const raw = await res.json().catch(() => ({}));
@@ -142,6 +147,11 @@ function parse(raw: any): AgentResult {
       reportedOutput: reportedGuardrails(raw, "post_check"),
     },
     kbUsed: !!raw?.meta?.kb_used,
+    // The LLM the agent/team ran on (absent when the input guard blocked the message, as the LLM never ran)
+    model: raw?.llm_output?.model,
+    usage: raw?.llm_output?.usage
+      ? { in: raw.llm_output.usage.prompt_tokens, out: raw.llm_output.usage.completion_tokens }
+      : undefined,
     raw,
   };
 }

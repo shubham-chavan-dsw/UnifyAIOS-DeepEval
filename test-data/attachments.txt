@@ -1,0 +1,7 @@
+# Text + file attachments. Run: npm run agent:data attachments.txt    (or team:data)
+# Add "| files: name1, name2" at the end of a line. Files are looked up as given, then in test-data/files/, then test-data/.
+# Expected: ANSWER using the file (sample-invoice: INV-2026-0042, total Rs 6,726).
+
+Extract the invoice number and total from this image | files: sample-invoice.png
+List every line item with its price | files: sample-invoice.txt
+What is the GST amount and the payment due date? | files: sample-invoice.png, sample-invoice.txt

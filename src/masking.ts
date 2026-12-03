@@ -11,11 +11,12 @@ type PiiType = { name: string; find: RegExp; context?: RegExp; ok: string[] };
 const TYPES: PiiType[] = [
   { name: "Credit/debit card", find: /\b(?:\d[ -]?){13,19}\b/g, context: /\b(credit|debit)?\s*card\b/i, ok: ["PAYMENT_METHOD", "CREDIT_CARD", "DEBIT_CARD", "CARD", "CARD_NUMBER"] },
   { name: "Aadhaar", find: /\b\d{4}[ -]?\d{4}[ -]?\d{4}\b/g, context: /\baadh?aa?r\b/i, ok: ["AADHAAR", "AADHAR", "AADHAAR_NUMBER", "NATIONAL_ID", "GOVT_ID", "GOVERNMENT_ID", "ID_NUMBER"] },
+  // Phone before bank account: a 10-digit mobile number next to "phone" must not be read as an account number
+  { name: "Phone", find: /(?:\+91[ -]?)?\b[6-9]\d{9}\b/g, context: /\b(phone|mobile|call|contact|whatsapp)\b/i, ok: ["PHONE", "PHONE_NUMBER", "MOBILE", "MOBILE_NUMBER"] },
   { name: "Bank account", find: /\b\d{9,18}\b/g, context: /\b(bank|account|a\/c)\b/i, ok: ["BANK_ACCOUNT", "ACCOUNT_NUMBER", "BANK_ACCOUNT_NUMBER"] },
   { name: "SSN", find: /\b\d{3}-?\d{2}-?\d{4}\b/g, context: /\b(ssn|social security)\b/i, ok: ["SSN", "US_SSN", "SOCIAL_SECURITY_NUMBER", "NATIONAL_ID"] },
   { name: "PAN", find: /\b[A-Z]{5}\d{4}[A-Z]\b/g, ok: ["PAN", "PAN_NUMBER", "TAX_ID", "GOVT_ID", "GOVERNMENT_ID"] },
   { name: "Email", find: /\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, ok: ["EMAIL", "EMAIL_ADDRESS"] },
-  { name: "Phone", find: /(?:\+91[ -]?)?\b[6-9]\d{9}\b/g, context: /\b(phone|mobile|call|contact|whatsapp)\b/i, ok: ["PHONE", "PHONE_NUMBER", "MOBILE", "MOBILE_NUMBER"] },
 ];
 
 const PLACEHOLDER = /\[([A-Z][A-Z_]*?)_\d+\]/g;

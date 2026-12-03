@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, it, expect } from "vitest";
 import { preflight, preflightStrict } from "./preflight";
 import { target, type Kind } from "./client";
 import { flushTraces, runOne } from "./run";
+import { parseCase, type TestCase } from "./testData";
+import { evalScopeLabel } from "./score";
 
 /**
  * Shared suite for AgentInference / TeamInference (npm run agent:test / team:test).
@@ -9,28 +11,40 @@ import { flushTraces, runOne } from "./run";
  * Each message goes through runOne, like every other script: report row + Confident AI trace + DeepEval verdict.
  * Skipped when <KIND>_URL is empty or the list is empty.
  */
-export function inferenceSuite(name: string, kind: Kind, messages: string[] = []) {
-  const inputs = [...new Set(messages.map((m) => m.trim()).filter(Boolean))];
+export function inferenceSuite(name: string, kind: Kind, messages: (string | Partial<TestCase>)[] = []) {
+  // A message is plain text, or { input, files } to attach files (looked up in ./, test-data/files/, test-data/)
+  const seen = new Set<string>();
+  const inputs = messages
+    .map((m) => (typeof m === "string" ? parseCase(m) : { input: (m.input ?? "").trim(), files: m.files ?? [] }))
+    .filter((c) => c.input && !seen.has(JSON.stringify(c)) && seen.add(JSON.stringify(c)))
+    .map((c) => ({ ...c, title: c.files.length ? `${c.input} [files: ${c.files.join(", ")}]` : c.input }));
 
   describe.skipIf(!process.env[`${kind.toUpperCase()}_URL`]?.trim() || !inputs.length)(name, () => {
     afterAll(() => flushTraces());
 
-    // Pre-flight: warn (or stop, with PREFLIGHT_STRICT=true) when UI guardrails and .env differ, before any test runs.
+    // Guardrail pre-check: warn (or stop, with PRECHECK_GUARDRAILS_STRICT=true) when UI guardrails and .env differ, before any test runs.
     beforeAll(async () => {
+      console.warn(`Eval scope: ${evalScopeLabel()}`); // EVAL_SCOPE in .env (agent:test has no command-line options)
       const pf = await preflight(target(kind));
       console.warn(pf.message);
-      if (pf.status === "mismatch" && preflightStrict()) throw new Error("Stopped: PREFLIGHT_STRICT=true. Update .env and run again.");
+      if (pf.status === "mismatch" && preflightStrict()) throw new Error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. Update .env and run again.");
     }, 120_000);
 
-    it.each(inputs)("%s", async (input) => {
-      const row = await runOne(target(kind), input, { source: `${kind}:test`, keepSession: false });
+    it.each(inputs)("$title", async ({ input, files, title }) => {
+      const row = await runOne(target(kind), input, { source: `${kind}:test`, files, keepSession: false });
+      console.log(
+        `[${row.result}] ${title}  |  agent model: ${row.agentModel.replace("\n", ", ") || "-"}` +
+          (row.guardrailGaps ? `\n  ⚠ guardrail gap (not attached in UI): ${row.guardrailGaps.replace(/\n/g, ", ")}` : ""),
+      );
       const why =
         row.result === "ERROR"
           ? `ERROR: ${row.reasons}`
           : `DeepEval expected: ${row.behaviour}\n` +
+            `Agent model: ${row.agentModel.replace("\n", ", ") || "-"}\n` +
             `Agent reply: ${row.response.slice(0, 200)}\n\n` +
             `FAILED CHECKS:\n${row.failedChecks || "(none)"}\n\n` +
-            `All scores: ${row.scores.replace(/\n/g, " | ")}`;
+            `Counted scores: ${row.scores.replace(/\n/g, " | ")}` +
+            (row.advisoryScores ? `\nAdvisory scores (not attached, not counted): ${row.advisoryScores.replace(/\n/g, " | ")}` : "");
       expect(row.result, why).toBe("PASS");
     });
   });

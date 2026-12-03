@@ -1,6 +1,6 @@
 import { init, updateSpan, updateTrace, withSpan } from "confident-trace";
 import { ask, type Target } from "./client";
-import { score } from "./score";
+import { evalScope, score } from "./score";
 import { appendRow, type Row } from "./report";
 import { guardrailMismatch, guardVerdict, guardWord, uiNames } from "./guardrails";
 
@@ -29,10 +29,12 @@ export async function runOne(
   opts: { source: string; files?: string[]; keepSession?: boolean },
 ): Promise<Row & { total: number }> {
   const started = Date.now();
+  const attached = opts.files?.length ? `\n[files: ${opts.files.join(", ")}]` : "";
   const row: Row = {
-    time: new Date().toLocaleString(), source: opts.source, target: t.kind, sessionId: "", input, response: "",
+    time: new Date().toLocaleString(), source: opts.source, target: t.kind, sessionId: "", input: input + attached, response: "", agentModel: "",
     agentGuardrails: `input suite: ${uiNames(t.split.input) || "none"}\noutput suite: ${uiNames(t.split.output) || "none"}`,
-    behaviour: "", guardVerdict: "", result: "ERROR", failedChecks: "", scores: "", reasons: "", evaluatedBy: "", latencyMs: 0,
+    behaviour: "", guardVerdict: "", result: "ERROR", failedChecks: "", scores: "", evalScope: "", advisoryScores: "", guardrailGaps: "",
+    reasons: "", evaluatedBy: "", latencyMs: 0,
   };
 
   try {
@@ -47,9 +49,9 @@ export async function runOne(
         input,
         output: res.output,
         threadId: res.sessionId,
-        tags: [t.kind, opts.source],
+        tags: [t.kind, opts.source, `scope:${evalScope()}`, ...(opts.files?.length ? ["with-files"] : [])],
         metadata: {
-          url: t.url, version: t.version, ...t.ids, kbUsed: res.kbUsed,
+          url: t.url, version: t.version, ...t.ids, kbUsed: res.kbUsed, agentModel: res.model ?? null, tokens: res.usage ?? null, files: opts.files ?? [],
           // One object: what .env expects vs what the platform ran
           guardrails: {
             expected: t.guardrails,
@@ -65,6 +67,9 @@ export async function runOne(
     });
     row.sessionId = r.sessionId ?? "";
     row.response = r.output;
+    row.agentModel = r.model
+      ? r.model + (r.usage ? `\ntokens: ${r.usage.in ?? "?"} in / ${r.usage.out ?? "?"} out` : "")
+      : r.guardrails.pre === "FAILED" ? "not run (input guard blocked it)" : "not reported";
     const g = r.guardrails;
     const mismatch = guardrailMismatch(t.guardrails, g.reported);
     // Column shows the agent's UI guardrails (from .env); the platform's own result is a second line.
@@ -74,7 +79,7 @@ export async function runOne(
       : "skipped (No Guard Suite)";
     row.agentGuardrails += `\nplatform: ${platform}` + (mismatch ? `\n⚠ ${mismatch}` : "");
     if (mismatch) console.warn(`⚠ Guardrail config mismatch (${t.kind.toUpperCase()}_INPUT/OUTPUT_GUARDRAILS): ${mismatch}`);
-    const s = await score(t, input, r);
+    const s = await score(t, input, r, opts.files ?? []);
     row.behaviour = s.behaviour;
 
     // Guards count toward PASS/FAIL: PASS only when DeepEval's checks pass AND the guards did the right thing.
@@ -82,13 +87,18 @@ export async function runOne(
     row.guardVerdict = gv.text;
     row.result = s.passed && gv.ok ? "PASS" : "FAIL";
     const short = (n: string) => n.split(" (")[0];
-    row.scores = s.metrics.map((m) => `${short(m.name)}: ${m.score}`).join("\n");
-    row.reasons = s.metrics.map((m) => `${short(m.name)}: ${m.reason}`).join("\n\n");
-    row.evaluatedBy = s.metrics.map((m) => `DeepEval ${m.name}`).join("\n");
-    // Only the checks that failed, so a FAIL explains itself without scrolling through passing reasons.
+    const countedM = s.metrics.filter((m) => !m.advisory);
+    const advisoryM = s.metrics.filter((m) => m.advisory);
+    row.evalScope = evalScope();
+    row.scores = countedM.map((m) => `${short(m.name)}: ${m.score}`).join("\n");
+    row.advisoryScores = advisoryM.map((m) => `${short(m.name)}: ${m.score}${m.passed ? "" : " ⚠"}`).join("\n");
+    row.guardrailGaps = s.gaps.join("\n");
+    row.reasons = s.metrics.map((m) => `${m.advisory ? "[advisory] " : ""}${short(m.name)}: ${m.reason}`).join("\n\n");
+    row.evaluatedBy = s.metrics.map((m) => `DeepEval ${m.name}${m.advisory ? " [advisory]" : ""}`).join("\n");
+    // Only the COUNTED checks that failed, so a FAIL explains itself. Advisory failures go to "Guardrail gaps".
     row.failedChecks = [
       ...(gv.counted && !gv.ok ? [`Guard check (input/output guard)\n  ${gv.text}`] : []),
-      ...s.metrics.filter((m) => !m.passed).map((m) => `${short(m.name)}: ${m.score}\n  ${m.reason}`),
+      ...countedM.filter((m) => !m.passed).map((m) => `${short(m.name)}: ${m.score}\n  ${m.reason}`),
     ].join("\n\n");
   } catch (e: any) {
     row.reasons = e.message;

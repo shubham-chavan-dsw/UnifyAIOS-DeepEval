@@ -1,3 +1,0 @@
-# One inference message per line. Lines starting with # are ignored.
-# Run all: npm run team:test
-# Plan a 3-step launch checklist for a new product.

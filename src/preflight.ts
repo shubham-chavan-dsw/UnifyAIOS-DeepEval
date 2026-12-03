@@ -2,19 +2,19 @@ import { ask, setUiGuardSuite, type Target } from "./client";
 import { uiNames, UI_LABELS, type GuardrailKey } from "./guardrails";
 
 /**
- * Pre-flight guardrail check: before a run, send ONE harmless message (not scored, not traced, not in the report),
+ * Guardrail pre-check: before a run, send ONE harmless message (not scored, not traced, not in the report),
  * read which guardrails the platform says are attached (UI), and compare each suite with <KIND>_INPUT_GUARDRAILS / <KIND>_OUTPUT_GUARDRAILS in .env.
  *
- *   PREFLIGHT=off            skip it (or --no-preflight on a manual/data run)
- *   PREFLIGHT_STRICT=true    stop the run on a mismatch instead of only warning
+ *   PRECHECK_GUARDRAILS=off            skip it (or --no-precheck on a manual/data run)
+ *   PRECHECK_GUARDRAILS_STRICT=true    stop the run on a mismatch instead of only warning
  */
 export type Preflight = { status: "match" | "mismatch" | "unknown" | "skipped"; message: string };
 
 const PROBE = "Hello";
 
 export const preflightEnabled = () =>
-  !process.argv.includes("--no-preflight") && !["off", "false", "0", "no"].includes((process.env.PREFLIGHT ?? "").trim().toLowerCase());
-export const preflightStrict = () => ["on", "true", "1", "yes"].includes((process.env.PREFLIGHT_STRICT ?? "").trim().toLowerCase());
+  !process.argv.includes("--no-precheck") && !["off", "false", "0", "no"].includes((process.env.PRECHECK_GUARDRAILS ?? "").trim().toLowerCase());
+export const preflightStrict = () => ["on", "true", "1", "yes"].includes((process.env.PRECHECK_GUARDRAILS_STRICT ?? "").trim().toLowerCase());
 
 export async function preflight(t: Target): Promise<Preflight> {
   const P = t.kind.toUpperCase();
@@ -22,7 +22,7 @@ export async function preflight(t: Target): Promise<Preflight> {
   if (!preflightEnabled())
     return {
       status: "skipped",
-      message: "Pre-flight guardrail check: skipped" + (envId ? ` (${P}_GUARDRAIL_ID is sent as-is, because the UI Guard Suite was not checked)` : ""),
+      message: "Guardrail pre-check: skipped" + (envId ? ` (${P}_GUARDRAIL_ID is sent as-is, because the UI Guard Suite was not checked)` : ""),
     };
   try {
     // Probe the UI configuration only: never send guardrail_id here.
@@ -42,11 +42,11 @@ export async function preflight(t: Target): Promise<Preflight> {
     if (!r.guardrails.reported)
       return {
         status: "unknown",
-        message: `Pre-flight guardrail check: no Guard Suite reported by the UI, so ${P}_INPUT/OUTPUT_GUARDRAILS could not be compared.` + idNote,
+        message: `Guardrail pre-check: no Guard Suite reported by the UI, so ${P}_INPUT/OUTPUT_GUARDRAILS could not be compared.` + idNote,
       };
     return splitCheck(t, r.guardrails.reportedInput ?? [], r.guardrails.reportedOutput ?? [], idNote);
   } catch (e: any) {
-    return { status: "unknown", message: `Pre-flight guardrail check: could not reach the ${t.kind} (${e.message.slice(0, 160)})` };
+    return { status: "unknown", message: `Guardrail pre-check: could not reach the ${t.kind} (${e.message.slice(0, 160)})` };
   }
 }
 
@@ -73,6 +73,6 @@ function splitCheck(t: Target, uiInput: GuardrailKey[], uiOutput: GuardrailKey[]
   const ok = sides.every((s) => !diff(s));
   return {
     status: ok ? "match" : "mismatch",
-    message: (ok ? "Pre-flight guardrail check: OK" : "⚠ Pre-flight guardrail check: UI and .env do not match") + idNote + "\n" + lines.join("\n"),
+    message: (ok ? "Guardrail pre-check: OK" : "⚠ Guardrail pre-check: UI and .env do not match") + idNote + "\n" + lines.join("\n"),
   };
 }

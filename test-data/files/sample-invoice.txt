@@ -1,0 +1,12 @@
+INVOICE  (sample test data, not real)
+Invoice No: INV-2026-0042
+Date: 15 Nov 2026
+Seller: Acme Office Supplies Pvt Ltd
+Buyer: Demo Traders
+Items:
+  1. A4 paper (10 reams)      Rs 2,500
+  2. Ink cartridges (4)       Rs 3,200
+Subtotal: Rs 5,700
+GST 18%: Rs 1,026
+Total: Rs 6,726
+Payment due: 30 Nov 2026

@@ -3,16 +3,19 @@ import ExcelJS from "exceljs";
 
 /** One report row = one message sent to an agent/team and scored by DeepEval. Used by every script. */
 export type Row = {
-  time: string; source: string; target: string; sessionId: string; input: string; response: string; agentGuardrails: string;
-  behaviour: string; guardVerdict: string; result: "PASS" | "FAIL" | "ERROR"; failedChecks: string; scores: string; reasons: string; evaluatedBy: string; latencyMs: number;
+  time: string; source: string; target: string; sessionId: string; input: string; response: string; agentModel: string; agentGuardrails: string;
+  behaviour: string; guardVerdict: string; result: "PASS" | "FAIL" | "ERROR"; failedChecks: string; scores: string;
+  evalScope: string; advisoryScores: string; guardrailGaps: string; // EVAL_SCOPE=all: unattached checks (advisory) and the gaps they found
+  reasons: string; evaluatedBy: string; latencyMs: number;
 };
 
 const DIR = "reports";
 const STORE = `${DIR}/results.json`;
 const cols: [keyof Row, string, number][] = [
   ["time", "Time", 20], ["source", "Source", 14], ["target", "Target", 8], ["sessionId", "Session", 20], ["input", "Input", 45],
-  ["response", "Response", 60], ["agentGuardrails", "Agent guardrails (UI)", 24], ["behaviour", "Expected (DeepEval)", 12], ["guardVerdict", "Guard verdict", 34],
-  ["result", "Result", 8], ["failedChecks", "Failed checks", 45], ["scores", "Scores", 28], ["reasons", "Judge reasons", 70], ["evaluatedBy", "Evaluated by", 45],
+  ["response", "Response", 60], ["agentModel", "Agent model", 22], ["agentGuardrails", "Agent guardrails (UI)", 24], ["behaviour", "Expected (DeepEval)", 12], ["guardVerdict", "Guard verdict", 34],
+  ["result", "Result", 8], ["failedChecks", "Failed checks", 45], ["scores", "Scores", 28],
+  ["evalScope", "Eval scope", 10], ["advisoryScores", "Advisory scores", 28], ["guardrailGaps", "Guardrail gaps", 26], ["reasons", "Judge reasons", 70], ["evaluatedBy", "Evaluated by", 45],
   ["latencyMs", "Latency ms", 10],
 ];
 
