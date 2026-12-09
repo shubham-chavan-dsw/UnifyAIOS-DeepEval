@@ -12,7 +12,7 @@ src/check.ts           CLI: manual, interactive and data-file runs
 src/run.ts             runOne(): send -> trace -> score -> report row (used by every script)
 src/client.ts          builds the request from .env (same as the curl) and parses the response
 src/files.ts           file attachments: lookup, content type, what the judge is told about them
-src/preflight.ts       guardrail pre-check: UI guard suites vs .env, before a run
+src/precheck.ts        guardrail pre-check (PRECHECK_GUARDRAILS): UI guard suites vs .env, before a run
 src/score.ts           DeepEval scoring: Agent Behaviour + guardrail checks + eval scope
 src/metrics.ts         the "Agent Behaviour" GEval criteria
 src/guardrails.ts      one DeepEval check per UI guardrail, plus name matching

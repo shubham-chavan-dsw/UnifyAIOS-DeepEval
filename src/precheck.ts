@@ -6,20 +6,20 @@ import { uiNames, UI_LABELS, type GuardrailKey } from "./guardrails";
  * read which guardrails the platform says are attached (UI), and compare each suite with <KIND>_INPUT_GUARDRAILS / <KIND>_OUTPUT_GUARDRAILS in .env.
  *
  *   PRECHECK_GUARDRAILS=off            skip it (or --no-precheck on a manual/data run)
- *   PRECHECK_GUARDRAILS_STRICT=true    stop the run on a mismatch instead of only warning
+ *   PRECHECK_GUARDRAILS_STRICT=true    stop the run on a mismatch or unknown result instead of only warning
  */
-export type Preflight = { status: "match" | "mismatch" | "unknown" | "skipped"; message: string };
+export type Precheck = { status: "match" | "mismatch" | "unknown" | "skipped"; message: string };
 
 const PROBE = "Hello";
 
-export const preflightEnabled = () =>
+export const precheckEnabled = () =>
   !process.argv.includes("--no-precheck") && !["off", "false", "0", "no"].includes((process.env.PRECHECK_GUARDRAILS ?? "").trim().toLowerCase());
-export const preflightStrict = () => ["on", "true", "1", "yes"].includes((process.env.PRECHECK_GUARDRAILS_STRICT ?? "").trim().toLowerCase());
+export const precheckStrict = () => ["on", "true", "1", "yes"].includes((process.env.PRECHECK_GUARDRAILS_STRICT ?? "").trim().toLowerCase());
 
-export async function preflight(t: Target): Promise<Preflight> {
+export async function precheckGuardrails(t: Target): Promise<Precheck> {
   const P = t.kind.toUpperCase();
   const envId = process.env[`${P}_GUARDRAIL_ID`]?.trim();
-  if (!preflightEnabled())
+  if (!precheckEnabled())
     return {
       status: "skipped",
       message: "Guardrail pre-check: skipped" + (envId ? ` (${P}_GUARDRAIL_ID is sent as-is, because the UI Guard Suite was not checked)` : ""),
@@ -51,7 +51,7 @@ export async function preflight(t: Target): Promise<Preflight> {
 }
 
 /** Compare the UI's Input Guard Suite and Output Guard Suite separately with <P>_INPUT_GUARDRAILS / <P>_OUTPUT_GUARDRAILS. */
-function splitCheck(t: Target, uiInput: GuardrailKey[], uiOutput: GuardrailKey[], idNote: string): Preflight {
+function splitCheck(t: Target, uiInput: GuardrailKey[], uiOutput: GuardrailKey[], idNote: string): Precheck {
   const P = t.kind.toUpperCase();
   const labels = (keys: GuardrailKey[]) => keys.map((k) => UI_LABELS[k]).join(", ");
   const sides = [

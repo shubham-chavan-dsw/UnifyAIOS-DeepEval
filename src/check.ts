@@ -19,7 +19,7 @@ import { flushTraces, runOne } from "./run";
 import { loadMessages, parseCase } from "./testData";
 import { resolveFile, splitFiles } from "./files";
 import { applyJudgeFlag, judgeLabel } from "./judge";
-import { preflight, preflightStrict } from "./preflight";
+import { precheckGuardrails, precheckStrict } from "./precheck";
 import { evalScopeLabel } from "./score";
 
 // Dash-free options: npm rejects unknown "--word" flags itself (EUNKNOWNCONFIG), so options can be written
@@ -76,10 +76,13 @@ let total = 0;
 
 // Guardrail pre-check: compare the guardrails attached in the UI with <KIND>_INPUT/OUTPUT_GUARDRAILS before testing anything.
 {
-  const pf = await preflight(t);
+  const pf = await precheckGuardrails(t);
   console.log(pf.message);
+  if (pf.status === "unknown" && precheckStrict())
+    (console.error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. UI Guard Suite unconfirmed; check connection and retry."), process.exit(1));
   if (pf.status === "mismatch") {
-    if (preflightStrict()) (console.error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. Update .env and run again."), process.exit(1));
+    if (precheckStrict())
+      (console.error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. Update guardrails .env and retry."), process.exit(1));
     if (process.stdin.isTTY) {
       const rl = createInterface({ input: process.stdin, output: process.stdout });
       const go = (await rl.question("Continue anyway? (y/N) ")).trim().toLowerCase();

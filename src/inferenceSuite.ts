@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, it, expect } from "vitest";
-import { preflight, preflightStrict } from "./preflight";
+import { precheckGuardrails, precheckStrict } from "./precheck";
 import { target, type Kind } from "./client";
 import { flushTraces, runOne } from "./run";
 import { parseCase, type TestCase } from "./testData";
@@ -25,9 +25,12 @@ export function inferenceSuite(name: string, kind: Kind, messages: (string | Par
     // Guardrail pre-check: warn (or stop, with PRECHECK_GUARDRAILS_STRICT=true) when UI guardrails and .env differ, before any test runs.
     beforeAll(async () => {
       console.warn(`Eval scope: ${evalScopeLabel()}`); // EVAL_SCOPE in .env (agent:test has no command-line options)
-      const pf = await preflight(target(kind));
+      const pf = await precheckGuardrails(target(kind));
       console.warn(pf.message);
-      if (pf.status === "mismatch" && preflightStrict()) throw new Error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. Update .env and run again.");
+      if (pf.status === "mismatch" && precheckStrict())
+        throw new Error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. Update guardrails .env and retry.");
+      if (pf.status === "unknown" && precheckStrict())
+        throw new Error("Stopped: PRECHECK_GUARDRAILS_STRICT=true. UI Guard Suite unconfirmed; check connection and retry.");
     }, 120_000);
 
     it.each(inputs)("$title", async ({ input, files, title }) => {
